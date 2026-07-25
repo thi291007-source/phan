@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chinese Pronunciation Coach - Pro</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #1e293b;
+            --text-sub: #64748b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        
+        body {
+            background: linear-gradient(135deg, #e0e7ff 0%, #f1f5f9 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: var(--text-main);
+        }
+
+        .app-container {
+            background: var(--card-bg);
+            width: 100%;
+            max-width: 580px;
+            border-radius: 24px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Top Header & Progress */
+        .header {
+            padding: 20px 24px;
+            background: #ffffff;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stats { font-weight: 700; color: var(--primary); display: flex; gap: 15px; font-size: 15px; }
+        .stats span { display: flex; align-items: center; gap: 5px; background: #e0e7ff; padding: 6px 12px; border-radius: 20px; }
+
+        .progress-bar-wrap { width: 100%; background: #e2e8f0; height: 6px; }
+        .progress-bar { height: 100%; background: var(--success); width: 0%; transition: width 0.4s ease; }
+
+        /* Main Lesson Card */
+        .lesson-area { padding: 40px 24px; text-align: center; flex-grow: 1; }
+        
+        .char-display { font-size: 72px; font-weight: 800; color: #0f172a; margin-bottom: 5px; letter-spacing: 2px; }
+        .pinyin-display { font-size: 26px; font-weight: 600; color: var(--primary); margin-bottom: 8px; }
+        .meaning-display { font-size: 18px; color: var(--text-sub); font-style: italic; margin-bottom: 30px; }
+
+        /* Audio Controls */
+        .audio-tools { display: flex; justify-content: center; gap: 10px; margin-bottom: 25px; }
+        .btn-tool {
+            background: #f1f5f9;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-tool:hover { background: #e2e8f0; transform: translateY(-1px); }
+
+        /* Visualizer & Wave */
+        .visualizer-box {
+            background: #f8fafc;
+            border: 2px dashed #cbd5e1;
+            border-radius: 16px;
+            height: 70px;
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        canvas { width: 100%; height: 100%; position: absolute; top:0; left:0; }
+        .vis-hint { font-size: 14px; color: var(--text-sub); z-index: 1; pointer-events: none; }
+
+        /* Action Buttons */
+        .actions { display: flex; flex-direction: column; gap: 12px; padding: 0 24px 30px; }
+        
+        .btn-main {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 16px;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn-record { background: var(--primary); color: white; }
+        .btn-record:hover { background: var(--primary-hover); transform: translateY(-2px); }
+        .btn-record.recording { background: var(--danger); animation: pulse 1.5s infinite; }
+
+        .btn-next { background: var(--success); color: white; display: none; }
+        .btn-next:hover { background: #059669; transform: translateY(-2px); }
+
+        .btn-playback { background: var(--warning); color: #fff; display: none; }
+        .btn-playback:hover { background: #d97706; }
+
+        /* Result Panel */
+        .result-panel {
+            margin: 0 24px 24px;
+            padding: 16px;
+            border-radius: 16px;
+            display: none;
+            text-align: left;
+            animation: fadeIn 0.3s ease;
+        }
+        .result-panel.show { display: block; }
+        .res-high { background: #d1fae5; border: 1px solid #34d399; color: #065f46; }
+        .res-mid { background: #fef3c7; border: 1px solid #fbbf24; color: #92400e; }
+        .res-low { background: #fee2e2; border: 1px solid #f87171; color: #991b1b; }
+
+        .res-title { font-weight: 700; font-size: 16px; display: flex; justify-content: space-between; margin-bottom: 6px; }
+        .res-detail { font-size: 14px; }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Header -->
+    <div class="header">
+        <div style="font-weight: 800; font-size: 18px; color: #0f172a;">🇨🇳 AI Pronunciation</div>
+        <div class="stats">
+            <span>🔥 <b id="streak-val">0</b></span>
+            <span>⭐ <b id="score-val">0</b> pt</span>
+        </div>
+    </div>
+    <div class="progress-bar-wrap">
+        <div class="progress-bar" id="prog-bar"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="lesson-area">
+        <div class="char-display" id="char">你好</div>
+        <div class="pinyin-display" id="pinyin">nǐ hǎo</div>
+        <div class="meaning-display" id="meaning">Xin chào</div>
+
+        <div class="audio-tools">
+            <button class="btn-tool" onclick="playTTS(1.0)">🔊 Nghe chuẩn (1x)</button>
+            <button class="btn-tool" onclick="playTTS(0.6)">🐢 Nghe chậm (0.6x)</button>
+        </div>
+
+        <div class="visualizer-box">
+            <span class="vis-hint" id="vis-hint">Sóng âm giọng nói sẽ hiện ở đây...</span>
+            <canvas id="visualizer"></canvas>
+        </div>
+    </div>
+
+    <!-- Result Feedback -->
+    <div class="result-panel" id="res-panel">
+        <div class="res-title">
+            <span id="res-status">Đánh giá:</span>
+            <span id="res-score">0%</span>
+        </div>
+        <div class="res-detail" id="res-text">...</div>
+    </div>
+
+    <!-- Actions -->
+    <div class="actions">
+        <button class="btn-main btn-record" id="recordBtn">🎙️ Nhấn để đọc</button>
+        <button class="btn-main btn-playback" id="playUserBtn" onclick="playUserAudio()">🎧 Nghe lại giọng bạn</button>
+        <button class="btn-main btn-next" id="nextBtn" onclick="nextLesson()">Tốt lắm! Câu tiếp theo ⏭️</button>
+    </div>
+</div>
+
+<script>
+    // 1. Dữ liệu từ vựng thực tế
+    const lessons = [
+        { char: "你好", pinyin: "nǐ hǎo", meaning: "Xin chào" },
+        { char: "谢谢", pinyin: "xiè xie", meaning: "Cảm ơn bạn" },
+        { char: "太好了", pinyin: "tài hǎo le", meaning: "Tốt quá rồi / Tuyệt vời" },
+        { char: "我不懂", pinyin: "wǒ bù dǒng", meaning: "Tôi không hiểu" },
+        { char: "想要", pinyin: "xiǎng yào", meaning: "Muốn / Mong muốn" },
+        { char: "没关系", pinyin: "méi guān xi", meaning: "Không có gì / Không sao đâu" },
+        { char: "很高兴认识你", pinyin: "hěn gāo xìng rèn shi nǐ", meaning: "Rất vui được quen biết bạn" },
+        { char: "你吃饭了吗", pinyin: "nǐ chī fàn le ma", meaning: "Bạn đã ăn cơm chưa?" }
+    ];
+
+    let currentIndex = 0;
+    let score = 0;
+    let streak = 0;
+    let isRecording = false;
+
+    // Quản lý âm thanh tự thu
+    let mediaRecorder;
+    let audioChunks = [];
+    let userAudioBlobUrl = null;
+    let userAudioPlayer = new Audio();
+
+    // 2. Thuật toán Levenshtein Distance (Tính phần trăm tương đồng văn bản)
+    function calculateSimilarity(str1, str2) {
+        const len1 = str1.length;
+        const len2 = str2.length;
+        if (len1 === 0) return len2 === 0 ? 100 : 0;
+        if (len2 === 0) return 0;
+
+        const matrix = [];
+        for (let i = 0; i <= len1; i++) {
+            matrix[i] = [i];
+        }
+        for (let j = 0; j <= len2; j++) {
+            matrix[0][j] = j;
+        }
+        for (let i = 1; i <= len1; i++) {
+            for (let j = 1; j <= len2; j++) {
+                const cost = str1.charAt(i - 1) === str2.charAt(j - 1) ? 0 : 1;
+                matrix[i][j] = Math.min(
+                    matrix[i - 1][j] + 1,
+                    matrix[i][j - 1] + 1,
+                    matrix[i - 1][j - 1] + cost
+                );
+            }
+        }
+        const distance = matrix[len1][len2];
+        const maxLen = Math.max(len1, len2);
+        return Math.round((1 - distance / maxLen) * 100);
+    }
+
+    // 3. Hệ thống Text-To-Speech (TTS)
+    const synth = window.speechSynthesis;
+    function playTTS(rateSpeed = 1.0) {
+        if (synth.speaking) synth.cancel();
+        const utterance = new SpeechSynthesisUtterance(lessons[currentIndex].char);
+        utterance.lang = 'zh-CN';
+        utterance.rate = rateSpeed;
+        
+        // Tìm giọng đọc chất lượng cao (Google / Microsoft Azure trên Edge)
+        const voices = synth.getVoices();
+        const bestVoice = voices.find(v => v.lang.includes('zh') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Microsoft')));
+        if (bestVoice) utterance.voice = bestVoice;
+        
+        synth.speak(utterance);
+    }
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = () => synth.getVoices();
+    }
+
+    // 4. Web Audio API - Vẽ sóng âm thanh
+    let audioCtx, analyser, sourceNode;
+    const canvas = document.getElementById("visualizer");
+    const canvasCtx = canvas.getContext("2d");
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+
+    async function startVisualizerAndRecorder() {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            
+            // Setup Visualizer
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioCtx.createAnalyser();
+            sourceNode = audioCtx.createMediaStreamSource(stream);
+            sourceNode.connect(analyser);
+            analyser.fftSize = 256;
+            drawWaveform();
+
+            // Setup MediaRecorder (Thu âm giọng bạn)
+            audioChunks = [];
+            mediaRecorder = new MediaRecorder(stream);
+            mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                userAudioBlobUrl = URL.createObjectURL(blob);
+                userAudioPlayer.src = userAudioBlobUrl;
+                document.getElementById('playUserBtn').style.display = 'inline-flex';
+            };
+            mediaRecorder.start();
+        } catch (err) {
+            alert("Vui lòng cấp quyền sử dụng Micro để chấm điểm!");
+        }
+    }
+
+    function drawWaveform() {
+        if (!isRecording) {
+            canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+            return;
+        }
+        requestAnimationFrame(drawWaveform);
+        const bufferLength = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+        analyser.getByteTimeDomainData(dataArray);
+
+        canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+        canvasCtx.lineWidth = 3;
+        canvasCtx.strokeStyle = '#4f46e5';
+        canvasCtx.beginPath();
+
+        const sliceWidth = canvas.width * 1.0 / bufferLength;
+        let x = 0;
+        for (let i = 0; i < bufferLength; i++) {
+            const v = dataArray[i] / 128.0;
+            const y = v * (canvas.height / 2);
+            if (i === 0) canvasCtx.moveTo(x, y);
+            else canvasCtx.lineTo(x, y);
+            x += sliceWidth;
+        }
+        canvasCtx.lineTo(canvas.width, canvas.height / 2);
+        canvasCtx.stroke();
+    }
+
+    function playUserAudio() {
+        if (userAudioBlobUrl) {
+            userAudioPlayer.play();
+        }
+    }
+
+    // 5. Nhận diện giọng nói & Chấm điểm (Speech-to-Text)
+    const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+    recognition.lang = 'zh-CN';
+    recognition.interimResults = false;
+
+    const recordBtn = document.getElementById('recordBtn');
+    const resPanel = document.getElementById('res-panel');
+
+    recordBtn.onclick = () => {
+        if (isRecording) return;
+        isRecording = true;
+        document.getElementById('vis-hint').style.display = 'none';
+        recordBtn.innerHTML = "🔴 Đang nghe... (Nói ngay)";
+        recordBtn.classList.add('recording');
+        resPanel.classList.remove('show');
+        document.getElementById('playUserBtn').style.display = 'none';
+
+        startVisualizerAndRecorder();
+        recognition.start();
+    };
+
+    recognition.onresult = (event) => {
+        stopRecordingState();
+        const spokenText = event.results[0][0].transcript.replace(/[.,!?。，！？]/g, '').trim();
+        const targetText = lessons[currentIndex].char;
+        
+        // Tính độ tương đồng
+        const accuracy = calculateSimilarity(targetText, spokenText);
+        showResult(accuracy, spokenText);
+    };
+
+    recognition.onerror = (event) => {
+        stopRecordingState();
+        showResult(0, "Không nghe rõ giọng của bạn. Hãy thử nói lớn hơn!");
+    };
+
+    recognition.onend = () => {
+        stopRecordingState();
+    };
+
+    function stopRecordingState() {
+        if (!isRecording) return;
+        isRecording = false;
+        recordBtn.innerHTML = "🎙️ Nhấn để đọc lại";
+        recordBtn.classList.remove('recording');
+        if (mediaRecorder && mediaRecorder.state !== "inactive") {
+            mediaRecorder.stop();
+        }
+    }
+
+    function showResult(accuracy, spokenText) {
+        resPanel.classList.add('show');
+        const resStatus = document.getElementById('res-status');
+        const resScore = document.getElementById('res-score');
+        const resText = document.getElementById('res-text');
+        
+        resScore.innerText = `${accuracy}%`;
+
+        if (accuracy >= 80) {
+            resPanel.className = "result-panel show res-high";
+            resStatus.innerText = "🎉 Tuyệt vời! Ngữ điệu rất chuẩn!";
+            resText.innerHTML = `Bạn đã đọc: <b>"${spokenText}"</b>. Khớp hoàn hảo với câu chuẩn!`;
+            
+            // Cộng điểm và streak
+            score += 15;
+            streak += 1;
+            document.getElementById('nextBtn').style.display = 'inline-flex';
+            recordBtn.style.display = 'none';
+        } else if (accuracy >= 40) {
+            resPanel.className = "result-panel show res-mid";
+            resStatus.innerText = "⚠️ Tương đối tốt (Cần cải thiện)";
+            resText.innerHTML = `Bạn vừa nói: <b>"${spokenText}"</b>. Hãy bấm "Nghe chậm" và thử nghe lại giọng mình xem sai ở thanh điệu nào nhé!`;
+            streak = 0;
+        } else {
+            resPanel.className = "result-panel show res-low";
+            resStatus.innerText = "❌ Chưa chính xác";
+            resText.innerHTML = `Hệ thống nghe thành: <b>"${spokenText}"</b>. Hãy chú ý các âm bật hơi hoặc thanh điệu trong tiếng Trung!`;
+            streak = 0;
+        }
+        
+        updateStats();
+    }
+
+    function updateStats() {
+        document.getElementById('score-val').innerText = score;
+        document.getElementById('streak-val').innerText = streak;
+        const progressPct = ((currentIndex + 1) / lessons.length) * 100;
+        document.getElementById('prog-bar').style.width = `${progressPct}%`;
+    }
+
+    // 6. Chuyển bài học
+    function nextLesson() {
+        currentIndex = (currentIndex + 1) % lessons.length;
+        document.getElementById('char').innerText = lessons[currentIndex].char;
+        document.getElementById('pinyin').innerText = lessons[currentIndex].pinyin;
+        document.getElementById('meaning').innerText = lessons[currentIndex].meaning;
+        
+        resPanel.classList.remove('show');
+        document.getElementById('nextBtn').style.display = 'none';
+        document.getElementById('playUserBtn').style.display = 'none';
+        recordBtn.style.display = 'inline-flex';
+        recordBtn.innerHTML = "🎙️ Nhấn để đọc";
+        document.getElementById('vis-hint').style.display = 'inline';
+        
+        // Clear canvas
+        canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+        updateStats();
+    }
+
+    // Khởi tạo app
+    window.onload = () => {
+        nextLesson();
+        updateStats();
+    };
+</script>
+</body>
+</html>
